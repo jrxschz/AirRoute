@@ -7,19 +7,15 @@ from airroute.historial import ListaEnlazada
 
 DATA = Path(__file__).parent / "Data"
 
-print("Cargando base de datos OpenFlights...")
 aeropuertos = cargar_aeropuertos(DATA / "airports.dat")
 rutas = cargar_rutas(DATA / "routes.dat", aeropuertos)
 
-print("Ordenando aeropuertos con QuickSort para habilitar interpolación...")
 aeropuertos_ordenados = quicksort_aeropuertos(aeropuertos)
 
-print("Construyendo el Grafo dirigido con pesos...")
 grafo = GrafoConPesos()
 grafo.cargar_datos(aeropuertos_ordenados, rutas)
 
 historial = ListaEnlazada()
-print("¡Sistema listo!\n")
 
 while True:
     print("\n==========================================")

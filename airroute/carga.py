@@ -22,7 +22,6 @@ def cargar_aeropuertos(ruta_fichero):
             aeropuerto = Aeropuerto(fila[0], fila[1], fila[2], fila[3], fila[4], fila[6], fila[7])
             aeropuertos.append(aeropuerto)
 
-    print(f"Aeropuertos cargados: {len(aeropuertos)} | descartados: {descartados}")
     return aeropuertos
 
 
@@ -60,5 +59,4 @@ def cargar_rutas(ruta_fichero, aeropuertos):
             ruta = Ruta(origen_id, destino_id, distancia, precio, tiempo)
             rutas.append(ruta)
 
-    print(f"Rutas cargadas: {len(rutas)} | descartadas: {descartadas}")
     return rutas
