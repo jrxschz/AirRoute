@@ -4,59 +4,19 @@ from airroute.modelos import Aeropuerto, Ruta
 from airroute.calculos import haversine, calcular_precio, calcular_tiempo
 
 
-
-
 def cargar_aeropuertos(ruta_fichero):
-    aeropuertos = []
-    descartados = 0
-    
-    
     with open(ruta_fichero, encoding="utf-8") as archivo:
-        lector = csv.reader(archivo)
-        
-        for fila in lector:
-            if fila[0] == "\\N" or fila[6] == "\\N" or fila[7] == "\\N":
-                descartados += 1
-                continue
-            
-            aeropuerto = Aeropuerto(fila[0], fila[1], fila[2], fila[3], fila[4], fila[6], fila[7])
-            aeropuertos.append(aeropuerto)
-
-    return aeropuertos
-
+        return [Aeropuerto(*f[:5], f[6], f[7]) for f in csv.reader(archivo) if "\\N" not in (f[0], f[6], f[7])]
 
 
 def cargar_rutas(ruta_fichero, aeropuertos):
-
-    aeropuertos_por_id = {}
-    for aeropuerto in aeropuertos:
-        aeropuertos_por_id[aeropuerto.id] = aeropuerto
-
+    por_id = {a.id: a for a in aeropuertos}
     rutas = []
-    descartadas = 0
-
     with open(ruta_fichero, encoding="utf-8") as archivo:
-        lector = csv.reader(archivo)
-
-        for fila in lector:
-            if fila[3] == "\\N" or fila[5] == "\\N":
-                descartadas += 1
+        for fila in csv.reader(archivo):
+            if "\\N" in (fila[3], fila[5]) or int(fila[3]) not in por_id or int(fila[5]) not in por_id:
                 continue
-
-            origen_id = int(fila[3])
-            destino_id = int(fila[5])
-
-            if origen_id not in aeropuertos_por_id or destino_id not in aeropuertos_por_id:
-                descartadas += 1
-                continue
-
-            origen = aeropuertos_por_id[origen_id]
-            destino = aeropuertos_por_id[destino_id]
-            distancia = haversine(origen.lat, origen.lon, destino.lat, destino.lon)
-            precio = calcular_precio(distancia)
-            tiempo = calcular_tiempo(distancia)
-
-            ruta = Ruta(origen_id, destino_id, distancia, precio, tiempo)
-            rutas.append(ruta)
-
+            origen, destino = por_id[int(fila[3])], por_id[int(fila[5])]
+            dist = haversine(origen.lat, origen.lon, destino.lat, destino.lon)
+            rutas.append(Ruta(origen.id, destino.id, dist, calcular_precio(dist), calcular_tiempo(dist)))
     return rutas

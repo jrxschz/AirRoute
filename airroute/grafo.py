@@ -1,5 +1,4 @@
 class TrayectoEncontrado:
-    
     def __init__(self, lista_codigos, distancia, precio, duracion, escalas):
         self.lista_codigos = lista_codigos
         self.distancia = distancia
@@ -9,77 +8,49 @@ class TrayectoEncontrado:
 
 
 class GrafoConPesos:
-    
     def __init__(self):
-        self.aeropuertos = {}
-        self.adyacencia = {}
+        self.aeropuertos, self.adyacencia, self.adyacencia_inversa = {}, {}, {}
 
     def cargar_datos(self, lista_aeropuertos, lista_rutas):
         for aero in lista_aeropuertos:
-            self.aeropuertos[aero.id] = aero
-            self.adyacencia[aero.id] = []
-
+            self.aeropuertos[aero.id], self.adyacencia[aero.id], self.adyacencia_inversa[aero.id] = aero, [], []
         for ruta in lista_rutas:
             if ruta.id_origen in self.adyacencia and ruta.id_destino in self.aeropuertos:
                 self.adyacencia[ruta.id_origen].append(ruta)
+                self.adyacencia_inversa[ruta.id_destino].append(ruta.id_origen)
 
     def buscar_id_por_iata(self, codigo_iata):
         codigo_iata = codigo_iata.strip().upper()
-        for id_aero in self.aeropuertos:
-            if self.aeropuertos[id_aero].iata.upper() == codigo_iata:
-                return id_aero
-        return None
+        return next((i for i, a in self.aeropuertos.items() if a.iata.upper() == codigo_iata), None)
 
-    def buscar_rutas(self, id_origen, id_destino, max_escalas):
-        resultados = []
-        aero_inicial = self.aeropuertos[id_origen]
+    def _saltos_hasta_destino(self, id_destino, max_saltos):
+        saltos, frontera, nivel = {id_destino: 0}, [id_destino], 0
+        while frontera and nivel < max_saltos:
+            nivel, siguiente = nivel + 1, []
+            for nodo in frontera:
+                for previo in self.adyacencia_inversa[nodo]:
+                    if previo not in saltos:
+                        saltos[previo] = nivel
+                        siguiente.append(previo)
+            frontera = siguiente
+        return saltos
 
-        self._explorar_recursivo(
-            actual_id=id_origen,
-            id_destino=id_destino,
-            escalas_restantes=max_escalas,
-            camino_iata=[aero_inicial.iata],
-            visitados=[id_origen],
-            dist_acum=0.0,
-            precio_acum=0.0,
-            dur_acum=0.0,
-            resultados=resultados
-        )
+    def buscar_rutas(self, id_origen, id_destino, max_escalas, max_resultados=None):
+        max_vuelos, resultados = max_escalas + 1, []
+        saltos = self._saltos_hasta_destino(id_destino, max_vuelos)
+        pila = [(id_origen, [self.aeropuertos[id_origen].iata], {id_origen}, 0.0, 0.0, 0.0)] if id_origen in saltos else []
+        while pila and (max_resultados is None or len(resultados) < max_resultados):
+            actual, camino, visitados, dist, precio, dur = pila.pop()
+            if actual == id_destino:
+                resultados.append(TrayectoEncontrado(camino, dist, precio, dur, len(camino) - 2))
+                continue
+            restantes = max_vuelos - len(camino)
+            hijos, vistos = [], set()
+            for ruta in self.adyacencia[actual]:
+                sig = ruta.id_destino
+                if sig not in visitados and sig not in vistos and saltos.get(sig, restantes + 1) <= restantes:
+                    vistos.add(sig)
+                    hijos.append((sig, camino + [self.aeropuertos[sig].iata], visitados | {sig},
+                                  dist + ruta.distancia, precio + ruta.precio, dur + ruta.duracion))
+            pila.extend(reversed(hijos))
         return resultados
-
-    def _explorar_recursivo(self, actual_id, id_destino, escalas_restantes,
-                            camino_iata, visitados, dist_acum, precio_acum, dur_acum, resultados):
-        
-        if actual_id == id_destino and len(camino_iata) > 1:
-            num_escalas = len(camino_iata) - 2
-            nuevo_trayecto = TrayectoEncontrado(
-                list(camino_iata), dist_acum, precio_acum, dur_acum, num_escalas
-            )
-            resultados.append(nuevo_trayecto)
-            return
-
-        if escalas_restantes < 0:
-            return
-
-        aristas_salientes = self.adyacencia[actual_id]
-        destinos_vistos_en_este_salto = []
-
-        for ruta in aristas_salientes:
-            sig_id = ruta.id_destino
-
-            if sig_id not in visitados and sig_id not in destinos_vistos_en_este_salto:
-                destinos_vistos_en_este_salto.append(sig_id)
-                sig_iata = self.aeropuertos[sig_id].iata
-
-               
-                self._explorar_recursivo(
-                    actual_id=sig_id,
-                    id_destino=id_destino,
-                    escalas_restantes=escalas_restantes - 1,
-                    camino_iata=camino_iata + [sig_iata],
-                    visitados=visitados + [sig_id],
-                    dist_acum=dist_acum + ruta.distancia,
-                    precio_acum=precio_acum + ruta.precio,
-                    dur_acum=dur_acum + ruta.duracion,
-                    resultados=resultados
-                )
