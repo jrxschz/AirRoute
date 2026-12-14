@@ -34,8 +34,8 @@ class ListaEnlazada:
 
     def show(self):
         if self.is_empty():
-            print("  El historial está vacío.")
+            print("El historial está vacío.")
         actual, posicion = self.first, 0
         while actual is not None:
-            print(f"  [{posicion}] {actual.info}")
+            print(f"{posicion}. {actual.info}")
             actual, posicion = actual.next, posicion + 1
